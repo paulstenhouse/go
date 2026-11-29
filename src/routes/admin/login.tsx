@@ -37,6 +37,7 @@ function LoginPage() {
         credentials: 'same-origin',
       });
       if (res.ok) {
+        await res.json().catch(() => null);
         // Full navigation so the server renders the admin UI with the new cookie.
         window.location.assign(safeNext(next));
         return;

@@ -129,12 +129,17 @@ export function LinkDialog({ open, onOpenChange, link, origin, onSubmit }: Props
 
           <Field.Root invalid={notesTooLong}>
             <Field.Label>Notes</Field.Label>
-            <textarea
-              rows={2}
-              className="w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-fg placeholder:text-muted focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent"
-              placeholder="Optional: where this link is used"
+            {/* @kardoe/ui has no Textarea yet: Field.Control renders one so the label is wired up. */}
+            <Field.Control
+              render={
+                <textarea
+                  rows={2}
+                  className="w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-fg placeholder:text-muted focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent"
+                  placeholder="Optional: where this link is used"
+                />
+              }
               value={values.notes}
-              onChange={(e) => setValues((v) => ({ ...v, notes: e.target.value }))}
+              onValueChange={(notes) => setValues((v) => ({ ...v, notes: String(notes) }))}
             />
             {notesTooLong ? <p className="text-xs text-red-600">At most {MAX_NOTES_LENGTH} characters.</p> : null}
           </Field.Root>

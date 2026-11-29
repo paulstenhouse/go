@@ -18,6 +18,7 @@ function AdminLayout() {
     try {
       const res = await fetch('/api/session/logout', { method: 'POST', credentials: 'same-origin' });
       if (!res.ok) throw new Error(String(res.status));
+      await res.json().catch(() => null);
       window.location.assign('/admin/login');
     } catch {
       setLeaving(false);
