@@ -130,7 +130,7 @@ function LinksPage() {
                 <th className="px-4 py-2.5 font-medium">Destination</th>
                 <th className="px-4 py-2.5 text-right font-medium">Clicks</th>
                 <th className="px-4 py-2.5 font-medium">Last click</th>
-                <th className="px-4 py-2.5 font-medium">Created</th>
+                <th className="hidden px-4 py-2.5 font-medium xl:table-cell">Created</th>
                 <th className="w-12 px-2 py-2.5"><span className="sr-only">Actions</span></th>
               </tr>
             </thead>
@@ -169,9 +169,9 @@ function LinksPage() {
                           <Tooltip.Content>Copy short URL</Tooltip.Content>
                         </Tooltip.Root>
                       </div>
-                      {link.notes ? <div className="mt-0.5 max-w-xs truncate text-xs text-muted">{link.notes}</div> : null}
+                      {link.notes ? <div className="mt-0.5 max-w-[14rem] truncate text-xs text-muted" title={link.notes}>{link.notes}</div> : null}
                     </td>
-                    <td className="max-w-sm px-4 py-2.5">
+                    <td className="max-w-[18rem] px-4 py-2.5">
                       <a
                         href={link.destination_url}
                         target="_blank"
@@ -184,7 +184,7 @@ function LinksPage() {
                     </td>
                     <td className="px-4 py-2.5 text-right tabular-nums">{formatNumber(link.click_count ?? 0)}</td>
                     <td className="whitespace-nowrap px-4 py-2.5 text-muted">{formatDateTime(link.last_clicked, admin.timeZone)}</td>
-                    <td className="whitespace-nowrap px-4 py-2.5 text-muted">{formatDateTime(link.created_at, admin.timeZone)}</td>
+                    <td className="hidden whitespace-nowrap px-4 py-2.5 text-muted xl:table-cell">{formatDateTime(link.created_at, admin.timeZone)}</td>
                     <td className="px-2 py-2.5 text-right">
                       <Menu.Root>
                         <Menu.Trigger

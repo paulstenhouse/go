@@ -70,12 +70,13 @@ function LoginPage() {
             <p className="text-xs text-muted">Short links admin</p>
           </div>
         </div>
-        <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
+        {/* No `name` on the key field and method="post": even a submit before
+            hydration can never put the key into a URL. */}
+        <form method="post" onSubmit={submit} className="flex flex-col gap-4" noValidate>
           <Field.Root>
             <Field.Label>Admin key</Field.Label>
             <Input
               type="password"
-              name="key"
               autoComplete="current-password"
               autoFocus
               required
