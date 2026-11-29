@@ -7,7 +7,7 @@ compatibility_flags = ["nodejs_compat"]
 [[d1_databases]]
 binding = "GO_LINKS"
 database_name = "go"
-database_id = "341ef94d-94cd-4cce-8b67-3e63ccd86979"
+database_id = "3a38cef2-3732-41c1-98bd-c4c8c8eaf33f"
 
 # Workers Rate Limiting binding: caps admin/analytics requests per client IP.
 # period must be 10 or 60 seconds. namespace_id is any number unique to your
