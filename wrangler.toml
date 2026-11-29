@@ -1,23 +1,36 @@
+#:schema node_modules/wrangler/config-schema.json
+# One Worker: short-link redirects, the admin JSON API, and the TanStack Start
+# admin UI (src/server.ts routes requests before they reach Start).
+#
+# Build with Vite (the Cloudflare plugin writes the deployable config into
+# dist/), then deploy:
+#   pnpm deploy:production -> production Worker "go" on the custom domains
+#   pnpm deploy:preview    -> preview Worker "go-next" on workers.dev only
 name = "go"
-main = "src/worker.js"
+main = "src/server.ts"
 compatibility_date = "2026-11-20"
 compatibility_flags = ["nodejs_compat"]
+upload_source_maps = true
 
-# Custom domains
+# Custom domains (production only; [env.preview] overrides this with none).
 routes = [
   { pattern = "go.kardoe.com", custom_domain = true },
   { pattern = "go.liveroomapp.com", custom_domain = true },
 ]
+
+[observability]
+enabled = true
 
 # Database configuration
 [[d1_databases]]
 binding = "GO_LINKS"
 database_name = "go"
 database_id = "3a38cef2-3732-41c1-98bd-c4c8c8eaf33f"
+migrations_dir = "migrations"
 
-# Workers Rate Limiting binding: caps admin/analytics requests per client IP.
-# period must be 10 or 60 seconds. namespace_id is any number unique to your
-# account. The D1 failed-attempt lockout below still applies without it.
+# Workers Rate Limiting binding: caps login and Bearer API requests per client
+# IP. period must be 10 or 60 seconds. The D1 failed-attempt lockout below
+# still applies without it.
 [[ratelimits]]
 name = "AUTH_RATE_LIMITER"
 namespace_id = "1001"
@@ -32,12 +45,49 @@ crons = ["17 3 * * *"]
 #   npx wrangler secret put ADMIN_KEY      (required, at least 32 characters)
 #   npx wrangler secret put IP_HASH_SALT   (recommended, random string)
 # For local development put them in .dev.vars (see .dev.vars.example).
+# The admin session cookie is signed with a key derived from ADMIN_KEY, so
+# rotating ADMIN_KEY also signs everybody out.
 [vars]
 DEFAULT_REDIRECT = "https://www.kardoe.com"
-DEFAULT_TIMEZONE = "America/New_York"   # Used to display server-rendered times; stored times are UTC
+DEFAULT_TIMEZONE = "America/New_York"   # Used to display times in the admin UI; stored times are UTC
 ANALYTICS_RETENTION_DAYS = "90"         # Delete analytics older than this; "0" keeps them forever
+SESSION_TTL_HOURS = "12"                # Admin session cookie lifetime
 
 # Failed-auth lockout (D1)
 RATE_LIMIT_MAX_ATTEMPTS = "10"        # Max failed auth attempts per window
 RATE_LIMIT_WINDOW_MINUTES = "15"     # Time window in minutes
 RATE_LIMIT_BLOCK_DURATION_MINUTES = "60"  # How long to block after exceeding limit
+
+# ---------------------------------------------------------------------------
+# Preview Worker "go-next": same code and the same D1 database, served only on
+# workers.dev. No custom domains and no cron (production already runs the
+# daily maintenance on the shared database).
+# Build with CLOUDFLARE_ENV=preview (pnpm build:preview).
+# ---------------------------------------------------------------------------
+[env.preview]
+name = "go-next"
+workers_dev = true
+routes = []
+
+[env.preview.triggers]
+crons = []
+
+[[env.preview.d1_databases]]
+binding = "GO_LINKS"
+database_name = "go"
+database_id = "3a38cef2-3732-41c1-98bd-c4c8c8eaf33f"
+migrations_dir = "migrations"
+
+[[env.preview.ratelimits]]
+name = "AUTH_RATE_LIMITER"
+namespace_id = "1002"
+simple = { limit = 30, period = 60 }
+
+[env.preview.vars]
+DEFAULT_REDIRECT = "https://www.kardoe.com"
+DEFAULT_TIMEZONE = "America/New_York"
+ANALYTICS_RETENTION_DAYS = "90"
+SESSION_TTL_HOURS = "12"
+RATE_LIMIT_MAX_ATTEMPTS = "10"
+RATE_LIMIT_WINDOW_MINUTES = "15"
+RATE_LIMIT_BLOCK_DURATION_MINUTES = "60"

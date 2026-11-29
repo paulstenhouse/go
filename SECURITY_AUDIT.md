@@ -4,6 +4,16 @@
 **Original report:** 2025-10-30
 **Revised:** 2026-11-28, after a second audit and the `security/audit-fixes` changes
 
+> **2026-11-29, `tanstack-start` rebuild.** The admin UI is now a TanStack
+> Start app (see README). Changes to the findings below: the admin key is no
+> longer kept in `sessionStorage` (login sets a signed `HttpOnly; Secure;
+> SameSite=Strict` session cookie, key derived from `ADMIN_KEY`); the
+> server-rendered `/analytics/:code` page and `src/worker/pages.js` are gone
+> (React escapes output; `/analytics/:code` redirects to the admin UI); the
+> CSP for admin pages uses a per-request nonce instead of `'self'`-only
+> scripts. The Bearer API, lockout, validation and privacy rules are
+> unchanged and still covered by `test/worker.test.ts`.
+
 This document replaces the 2025-10-30 report. That report said XSS was
 mitigated, error messages were generic and SSRF was prevented. None of those
 statements was accurate:
