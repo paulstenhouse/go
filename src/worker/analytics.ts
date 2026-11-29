@@ -1,6 +1,6 @@
 // Click analytics: capture (on redirect, via ctx.waitUntil) and reporting.
 
-import { UAParser } from 'ua-parser-js';
+import * as uaParserModule from 'ua-parser-js';
 import { errorMessage } from './http';
 import type { LinkRow, Pagination, Result } from './links';
 import { pageParams } from './links';
@@ -27,12 +27,19 @@ export interface ParsedUserAgent {
   osVersion: string;
 }
 
+// ua-parser-js 1.x is a UMD/CommonJS module: depending on the bundler the
+// constructor is the named export, the default export, or default.UAParser.
+type UAParserCtor = new (ua: string) => { getBrowser(): { name?: string; version?: string }; getOS(): { name?: string; version?: string } };
+const uaModule = uaParserModule as unknown as { UAParser?: UAParserCtor; default?: UAParserCtor & { UAParser?: UAParserCtor } };
+const UAParser: UAParserCtor | undefined = uaModule.UAParser ?? uaModule.default?.UAParser ?? uaModule.default;
+
 const clip = (value: string | undefined, max: number) => (value || '').slice(0, max);
 
 /** Browser and OS name + version, parsed server-side with ua-parser-js. */
 export function parseUserAgent(userAgent: string): ParsedUserAgent {
   if (!userAgent) return { browserName: '', browserVersion: '', osName: '', osVersion: '' };
   try {
+    if (!UAParser) throw new Error('ua-parser-js did not load');
     const parser = new UAParser(userAgent);
     const browser = parser.getBrowser();
     const os = parser.getOS();
@@ -42,7 +49,8 @@ export function parseUserAgent(userAgent: string): ParsedUserAgent {
       osName: clip(os.name, 64),
       osVersion: clip(os.version, 32),
     };
-  } catch {
+  } catch (error) {
+    console.error('[ANALYTICS] User-Agent parse failed:', errorMessage(error));
     return { browserName: '', browserVersion: '', osName: '', osVersion: '' };
   }
 }

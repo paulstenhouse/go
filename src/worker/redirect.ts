@@ -41,11 +41,13 @@ export async function handleRedirect(request: Request, env: Env, url: URL, ctx: 
     if (!link) return notFoundResponse();
 
     // Record the click after responding; failures are logged, never surfaced.
+    // Wrapped in async functions so even a synchronous throw cannot escape.
     const work = Promise.all([
       trackClick(request, env, link),
-      env.GO_LINKS.prepare('UPDATE links SET click_count = click_count + 1, last_clicked = CURRENT_TIMESTAMP WHERE id = ?1')
-        .bind(link.id)
-        .run(),
+      (async () =>
+        env.GO_LINKS.prepare('UPDATE links SET click_count = click_count + 1, last_clicked = CURRENT_TIMESTAMP WHERE id = ?1')
+          .bind(link.id)
+          .run())(),
     ]).catch((error) => console.error('[REDIRECT] Click tracking failed:', errorMessage(error)));
     ctx.waitUntil(work);
 
