@@ -1,233 +1,185 @@
 # Short URL Service with Admin Panel
 
-A Cloudflare-powered short URL service with D1 database, analytics tracking, and a React admin panel.
-
-**Perfect for self-hosting** - Deploy your own private short URL service without the complexity of traditional cloud infrastructure. No VPCs, no server management, no hidden costs - just click deploy and you're live globally!
-
-## 🚀 One-Click Deploy
-
-Skip the setup entirely! Deploy this complete short URL service in seconds:
-
-[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/paulstenhouse/short-url-cloudflare)
-
-### What happens when you click Deploy:
-
-✅ **Auto-Clone Repository** - Creates a new repo on your GitHub/GitLab account  
-✅ **Provision D1 Database** - Automatically creates and configures the database  
-✅ **Deploy Worker** - Builds and deploys your short URL service globally  
-✅ **Setup CI/CD** - Every push to main automatically deploys via Workers Builds  
-✅ **Preview URLs** - Pull requests get preview deployments for testing  
-
-**No manual setup required!** No need to install Wrangler, create databases, or configure deployments.
-
-### After Deployment:
-- **Your Service:** `https://go.[your-account].workers.dev`
-- **Admin Panel:** `https://go.[your-account].workers.dev/admin?key=demo-admin-key-12345`
-
-> **Customize After Deployment:**
-> - Change `ADMIN_KEY` to a secure key for production use
-> - Update `DEFAULT_REDIRECT` to set where the base URL redirects (e.g., your company homepage)
+A Cloudflare-powered short URL service with D1 database, analytics tracking, and an admin panel. Built for self-hosting with serverless infrastructure.
 
 ## Features
 
 - **URL Shortening**: Convert long URLs to short, memorable codes
-- **Admin Panel**: Protected by URL parameter key authentication
-- **Analytics**: Detailed click tracking with geolocation data
+- **Admin Panel**: Served by the Worker at `/admin`, protected by an admin key sent as an `Authorization: Bearer` header
+- **Analytics**: Click tracking with country/region/city-level location, privacy-preserving IP handling and automatic retention
 - **Pagination & Filtering**: Efficient data browsing with search and filters
-- **Modern UI**: Built with React, TypeScript, and shadcn/ui components
+- **Optional React SPA**: `src/` also contains a React + shadcn/ui admin that talks to the same API
 
 ## Project Structure
 
 ```
 ├── src/
-│   ├── components/           # React components
-│   │   ├── AdminAuth.tsx     # Admin authentication
-│   │   ├── LinkManager.tsx   # Link CRUD operations
-│   │   └── AnalyticsDashboard.tsx # Analytics visualization
-│   ├── lib/
-│   │   ├── api.ts           # API service layer
-│   │   └── utils.ts         # Utility functions
-│   ├── types/               # TypeScript type definitions
-│   ├── worker.js           # Cloudflare Worker backend
-│   └── App.tsx             # Main application
-├── migrations/             # D1 database migrations
-└── wrangler.toml          # Cloudflare configuration
+│   ├── worker.js            # Cloudflare Worker entry (redirects, API, auth, cron)
+│   ├── worker/
+│   │   ├── security.js      # escaping, validation, auth and privacy helpers
+│   │   └── pages.js         # /admin and /analytics HTML, CSS and client JS
+│   ├── components/          # React SPA components
+│   ├── lib/api.ts           # React SPA API client
+│   └── App.tsx              # React SPA entry
+├── test/                    # Worker tests (vitest + Workers runtime)
+├── migrations/              # D1 database migrations
+├── .dev.vars.example        # Local secrets template
+└── wrangler.toml            # Cloudflare configuration (no secrets)
 ```
 
-## Manual Setup (Local Development Only)
+## Installation & Setup
 
-> **💡 For production deployment, use the [One-Click Deploy](#-one-click-deploy) button above instead!**
+### One-Click Deploy
 
-The manual setup is only needed if you want to develop locally or customize the code:
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/paulstenhouse/short-url-cloudflare)
 
-### 1. Install Dependencies
+The button deploys the template repository. After it finishes, set the admin
+key before using the admin panel (there is no default key):
+
+```bash
+npx wrangler secret put ADMIN_KEY      # at least 32 random characters
+npx wrangler secret put IP_HASH_SALT
+```
+
+### Manual Setup
+
+#### 1. Install dependencies
 ```bash
 npm install
 ```
 
-### 2. Configure Cloudflare
+#### 2. Create the D1 database
 ```bash
-# Create a D1 database
-npm run db:create
-
-# Apply migrations
-npm run db:migrate
-
-# Update wrangler.toml with your database ID and secure admin key
+npm run db:create            # copy the printed database_id into wrangler.toml
+npm run db:migrate:remote    # apply migrations to the remote database
 ```
 
-### 3. Local Development
-```bash
-# Start development server
-npm run dev
+#### 3. Configure
+Edit `wrangler.toml`:
+- `name`, `database_name` and `database_id`
+- `DEFAULT_REDIRECT`, `DEFAULT_TIMEZONE`, `ANALYTICS_RETENTION_DAYS`
+- the rate-limit values and the `[[ratelimits]]` binding
 
-# Deploy when ready
-wrangler deploy
+#### 4. Set secrets
+Secrets are never stored in `wrangler.toml`.
+
+```bash
+# Generate a key (32 random bytes)
+node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"
+
+npx wrangler secret put ADMIN_KEY      # required, at least 32 characters
+npx wrangler secret put IP_HASH_SALT   # recommended, any random string
 ```
 
-### vs. Traditional Cloud Setup
+Admin routes return `503 ADMIN_KEY_NOT_CONFIGURED` until `ADMIN_KEY` is set to at least 32 characters.
 
-**Traditional Cloud Provider:**
-- Setup VPC and networking
-- Install and configure tools
-- Provision and secure databases  
-- Configure CI/CD pipelines
-- Manage scaling and servers
-- Handle security updates
+#### 5. Deploy
+```bash
+npm run deploy               # deploys the Worker (wrangler deploy)
+```
 
-**Cloudflare Deploy Button:**
-- ✅ Click button → Everything deployed
-- ✅ Serverless and globally distributed
-- ✅ Auto-scaling with pay-per-use pricing
-- ✅ Built-in CI/CD and security updates
-- ✅ No infrastructure management needed
+`npm run deploy:pages` builds and deploys the optional React SPA to Cloudflare Pages. It does **not** deploy the Worker, and the SPA only works when it is served from the same origin as the Worker's `/api/admin` routes.
+
+## Local Development
+
+```bash
+cp .dev.vars.example .dev.vars   # then put real random values in it
+npm run db:migrate:local         # apply migrations to the local D1
+npm run dev:worker               # wrangler dev on http://localhost:8787
+npm test                         # Worker tests
+npm run dev                      # optional: React SPA on Vite, proxies /api to :8787
+npm run build                    # type-check and build the SPA
+```
 
 ## Usage
 
-### Accessing the Admin Panel
+### Admin panel
 
-Visit your deployed admin panel:
-```
-https://your-domain.com/admin?key=your-admin-key
-```
+Open `https://your-domain.com/admin` and enter the admin key. The key is kept in `sessionStorage` for that tab and sent only in the `Authorization` header. It is never put in a URL; old `?key=` links are stripped from the address bar and ignored.
 
-Or enter the key manually in the login form.
+### API
 
-### API Endpoints
+Every admin endpoint requires `Authorization: Bearer <ADMIN_KEY>`. The key is **not** accepted in the query string.
 
-All admin API endpoints require the `key` parameter:
-
-- `GET /api/admin/links?key=KEY` - List links (with pagination/search)
-- `POST /api/admin/links?key=KEY` - Create new link
-- `PUT /api/admin/links/:id?key=KEY` - Update link
-- `DELETE /api/admin/links/:id?key=KEY` - Delete link
-- `GET /api/admin/analytics?key=KEY` - View analytics (with filters)
-
-### URL Redirection
-
-Short URLs work immediately:
-```
-https://your-domain.com/github → redirects to configured URL
+```bash
+curl -H "Authorization: Bearer $ADMIN_KEY" https://your-domain.com/api/admin/links
 ```
 
-### Analytics Features
+- `GET /api/admin/links` - List links (`page`, `limit`, `search`)
+- `POST /api/admin/links` - Create link (`shortCode`, `destinationUrl`, optional `notes`)
+- `PUT /api/admin/links/:id` - Update link
+- `DELETE /api/admin/links/:id` - Delete link and its analytics
+- `POST /api/admin/links/:id/reset` - Reset click count and analytics
+- `GET /api/admin/analytics` - Analytics (`linkId`, `country`, `dateFrom`, `dateTo`, `page`, `limit`)
+- `GET /analytics/:shortCode` - Server-rendered analytics page (HTML; the admin panel loads it for you)
 
-The admin panel tracks:
-- Click counts per link
-- Visitor IP addresses and geolocation
-- User agents and referrers
-- Timestamps for all interactions
-- Country and city-level analytics
+Short codes must match `^[A-Za-z0-9_-]{1,64}$`; `admin`, `api`, `analytics` and `health` are reserved. Destinations must be public `https://` URLs without embedded credentials.
 
-### Pagination & Filtering
+### Redirects
 
-Both links and analytics support:
-- **Pagination**: Navigate through large datasets
-- **Search**: Find links by short code or destination URL
-- **Filters**: Filter analytics by date range, country, or specific links
-- **Limits**: Configurable page sizes (max 100 for links, 200 for analytics)
+`https://your-domain.com/github` answers `302` with `Cache-Control: private, no-store`, so edits to a link take effect immediately and every click is counted. Clicks are recorded after the response is sent (`ctx.waitUntil`).
+
+### Analytics and privacy
+
+Each click records country, region, city, ASN/organisation, Cloudflare colo, protocol, device type, user agent and referer. To limit personal data:
+
+- The full IP is never stored. With `IP_HASH_SALT` set, a salted SHA-256 hash is stored (used for "unique visitors"); without it, only the /24 (IPv4) or /48 (IPv6) network.
+- Latitude, longitude and postal code are not stored.
+- Referers are stored as origin + path; query strings and fragments are dropped.
+- A daily cron (`[triggers]` in `wrangler.toml`) deletes analytics older than `ANALYTICS_RETENTION_DAYS` (default 90; `"0"` keeps them forever).
+- Timestamps are stored in UTC. `DEFAULT_TIMEZONE` only affects how the server-rendered analytics page labels times; the browser then shows them in local time.
 
 ## Configuration
 
-### Environment Variables
-
-You can customize your deployment by updating these variables in `wrangler.toml`:
-
 ```toml
 [vars]
-ADMIN_KEY = "your-secure-admin-key"        # Key required to access admin panel
-DEFAULT_REDIRECT = "https://your-site.com" # Where the base URL redirects to
+DEFAULT_REDIRECT = "https://your-site.com"   # where / redirects
+DEFAULT_TIMEZONE = "America/New_York"        # display only; storage is UTC
+ANALYTICS_RETENTION_DAYS = "90"
+RATE_LIMIT_MAX_ATTEMPTS = "10"
+RATE_LIMIT_WINDOW_MINUTES = "15"
+RATE_LIMIT_BLOCK_DURATION_MINUTES = "60"
 ```
 
-**Examples:**
-- `DEFAULT_REDIRECT = "https://github.com/your-org"` - Redirect to your GitHub org
-- `DEFAULT_REDIRECT = "https://your-company.com"` - Redirect to your company homepage  
-- `DEFAULT_REDIRECT = "https://linktr.ee/yourname"` - Redirect to your link tree
+Secrets: `ADMIN_KEY` (required) and `IP_HASH_SALT` (recommended), set with `wrangler secret put` or `.dev.vars` locally.
 
-## Database Setup
+### Rate limiting
 
-### Database Migration
+Admin and analytics routes are protected in two layers:
 
-Apply the database schema with a single migration:
+1. **Workers Rate Limiting binding** (`AUTH_RATE_LIMITER` in `wrangler.toml`): caps all admin requests per client IP (30 per 60 s here). Remove the `[[ratelimits]]` block to disable it.
+2. **D1 lockout**: after `RATE_LIMIT_MAX_ATTEMPTS` wrong keys within `RATE_LIMIT_WINDOW_MINUTES`, the IP is blocked for `RATE_LIMIT_BLOCK_DURATION_MINUTES`. The counter is updated with a single atomic UPSERT, so concurrent guesses cannot race past it.
 
-```bash
-# Apply the complete schema
-npx wrangler d1 migrations apply go --remote
-```
+Both fail closed: if the limiter or D1 errors, the request is refused. Requests without `CF-Connecting-IP` are refused rather than sharing one bucket. The daily cron prunes expired `rate_limit` rows.
 
-This runs `migrations/000_initial_schema.sql` which creates all tables, indexes, and constraints in one step.
+## Database
 
-### Database Schema
+Apply migrations with `npm run db:migrate:local` or `npm run db:migrate:remote`:
 
-The complete schema includes:
-
-**Links Table:**
-- URL storage with short codes
-- Click tracking and timestamps
-- Notes field for context
-- Last clicked tracking
-
-**Analytics Table:**
-- Comprehensive click analytics
-- Cloudflare geo/network data
-- Device and browser detection
-- Bot detection and filtering
-
-**Key Features:**
-- Foreign key constraints for data integrity
-- Optimized indexes for performance
-- Enhanced analytics with 20+ data points
-- Configurable timezone support
-
-## Development
-
-```bash
-# Start development server
-npm run dev
-
-# Build for production
-npm run build
-
-# Deploy to Cloudflare Pages
-npm run deploy
-
-# Access Wrangler CLI
-npm run wrangler [command]
-```
+- `000_initial_schema.sql` - links and analytics tables
+- `001_rate_limiting.sql` - rate_limit table
+- `002_purge_admin_key_referers.sql` - one-off: deletes analytics rows whose referer contains `key=` (left by the old `?key=` admin URLs)
+- `003_analytics_privacy.sql` - drops latitude/longitude/postal_code, clears stored IPs, strips referer query strings
 
 ## Security
 
-- Admin access protected by URL parameter key
-- No public API endpoints without authentication
-- CORS enabled for admin panel access
-- Input validation on all endpoints
-- SQL injection protection with prepared statements
+- Admin key is a Wrangler secret, compared in constant time (SHA-256 + `timingSafeEqual`), sent only as a Bearer header
+- All values in server-rendered HTML are escaped; the admin panel builds the DOM with `textContent`
+- `/admin` and `/analytics` send a strict CSP (`script-src 'self'; style-src 'self'; frame-ancestors 'none'`, no inline scripts), `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer` and `Cache-Control: no-store`
+- No CORS headers: the admin panel is same-origin
+- Generic error messages; details go to the Worker logs only
+- Prepared statements for all SQL
+
+If an admin key was ever committed or used in a URL, rotate it: `npx wrangler secret put ADMIN_KEY`.
+
+## Further documentation
+
+- [SECURITY_AUDIT.md](SECURITY_AUDIT.md) - audit findings and their status
+- [RATE_LIMITING.md](RATE_LIMITING.md) - rate limiting design and operations
+- [ERROR_CODES.md](ERROR_CODES.md) - API error codes
 
 ## Technologies
 
-- **Frontend**: React, TypeScript, Vite
-- **UI Components**: shadcn/ui (Radix UI + Tailwind CSS)
-- **Backend**: Cloudflare Workers
-- **Database**: Cloudflare D1 (SQLite)
-- **Deployment**: Cloudflare Pages + Workers
-- **Analytics**: Built-in geolocation via Cloudflare
+- **Backend**: Cloudflare Workers, D1 (SQLite), Workers Rate Limiting, Cron Triggers
+- **Frontend**: Worker-served admin panel; optional React + TypeScript + Vite SPA with shadcn/ui
+- **Tests**: Vitest with `@cloudflare/vitest-plugin`
