@@ -1,7 +1,7 @@
 # Rate Limiting
 
-Admin routes (`/api/admin/*` and `/analytics/:shortCode`) are protected by two
-layers. Redirects and `/admin` (the static login page) are not rate limited.
+Login (`POST /api/session`) and the Bearer API (`/api/admin/*`) are protected by two
+layers. Redirects and the admin pages (which need a valid session cookie) are not rate limited.
 
 ## Layer 1: Workers Rate Limiting binding
 

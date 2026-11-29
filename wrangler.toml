@@ -4,7 +4,7 @@
 #
 # Build with Vite (the Cloudflare plugin writes the deployable config into
 # dist/), then deploy:
-#   pnpm deploy            -> production Worker "go" on the custom domains
+#   pnpm deploy:production -> production Worker "go" on the custom domains
 #   pnpm deploy:preview    -> preview Worker "go-next" on workers.dev only
 name = "go"
 main = "src/server.ts"

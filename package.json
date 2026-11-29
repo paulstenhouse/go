@@ -13,7 +13,7 @@
     "lint": "eslint .",
     "test": "vitest run",
     "check": "pnpm typecheck && pnpm lint && pnpm test",
-    "deploy": "pnpm build && wrangler deploy",
+    "deploy:production": "pnpm build && wrangler deploy",
     "deploy:preview": "pnpm build:preview && wrangler deploy",
     "cf-typegen": "wrangler types",
     "db:migrate:local": "wrangler d1 migrations apply GO_LINKS --local",
