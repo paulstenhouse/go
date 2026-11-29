@@ -1,0 +1,15 @@
+@import "tailwindcss";
+/* Kardoe design tokens (bg-surface, text-muted, border-border, bg-accent, …). */
+@import "@kardoe/ui/theme.css";
+/* Scan the source-only design system for the utilities its components use. */
+@source "../node_modules/@kardoe/ui/src";
+
+@layer base {
+  html {
+    color-scheme: light;
+  }
+  body {
+    @apply bg-bg text-fg antialiased;
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+}

@@ -1,20 +1,24 @@
-import { defineConfig } from 'vite'
+import { cloudflare } from '@cloudflare/vite-plugin'
+import tailwindcss from '@tailwindcss/vite'
+import { tanstackStart } from '@tanstack/react-start/plugin/vite'
 import react from '@vitejs/plugin-react'
-import path from 'path'
+import { defineConfig } from 'vite'
 
-// https://vite.dev/config/
 export default defineConfig({
-  plugins: [react()],
+  plugins: [
+    // The Worker entry (wrangler.toml `main` = src/server.ts) runs in the
+    // SSR environment so it can hand admin requests to TanStack Start.
+    cloudflare({ viteEnvironment: { name: 'ssr' } }),
+    tanstackStart(),
+    react(),
+    tailwindcss(),
+  ],
   resolve: {
-    alias: {
-      "@": path.resolve(__dirname, "./src"),
-    },
-  },
-  server: {
-    // Forward API calls to `npm run dev:worker` (wrangler dev on :8787) so the
-    // SPA talks to the Worker same-origin, without CORS.
-    proxy: {
-      '/api': 'http://localhost:8787',
-    },
+    // @kardoe/ui is a symlinked, source-only package: resolve its imports
+    // (react, @base-ui/react, ...) through this app's node_modules so there
+    // is exactly one React and one Base UI context tree.
+    preserveSymlinks: true,
+    dedupe: ['react', 'react-dom', '@base-ui/react'],
+    tsconfigPaths: true,
   },
 })
