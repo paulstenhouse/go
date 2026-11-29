@@ -21,14 +21,4 @@ export default defineConfig({
     dedupe: ['react', 'react-dom', '@base-ui/react'],
     tsconfigPaths: true,
   },
-  build: {
-    rolldownOptions: {
-      treeshake: {
-        // @kardoe/ui ships source without a "sideEffects" field, so its barrel
-        // would pull every component (and tiptap, cmdk...) into the bundle.
-        // Its modules have no import-time side effects: let unused ones drop.
-        moduleSideEffects: (id: string) => !/[\\/]@kardoe[\\/]ui[\\/]src[\\/].*\.tsx?$/.test(id),
-      },
-    },
-  },
 })
