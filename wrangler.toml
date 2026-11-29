@@ -3,6 +3,12 @@ main = "src/worker.js"
 compatibility_date = "2026-11-20"
 compatibility_flags = ["nodejs_compat"]
 
+# Custom domains
+routes = [
+  { pattern = "go.kardoe.com", custom_domain = true },
+  { pattern = "go.liveroomapp.com", custom_domain = true },
+]
+
 # Database configuration
 [[d1_databases]]
 binding = "GO_LINKS"
@@ -27,7 +33,7 @@ crons = ["17 3 * * *"]
 #   npx wrangler secret put IP_HASH_SALT   (recommended, random string)
 # For local development put them in .dev.vars (see .dev.vars.example).
 [vars]
-DEFAULT_REDIRECT = "https://www.example.com"
+DEFAULT_REDIRECT = "https://www.kardoe.com"
 DEFAULT_TIMEZONE = "America/New_York"   # Used to display server-rendered times; stored times are UTC
 ANALYTICS_RETENTION_DAYS = "90"         # Delete analytics older than this; "0" keeps them forever
 
